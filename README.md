@@ -30,3 +30,6 @@ Vercel: import the repo, Framework Preset "Other", no build command. Use HTTPS (
 ## Security notes
 - Row level security in Supabase decides who can read and write. Do not disable it.
 - Use strong passwords and change any test passwords before real patient data goes in.
+
+## Inventory
+Run `patch-2.sql` once (after schema.sql and patch-1.sql) before deploying this version. Staff add items and receive stock; dispensing deducts stock automatically when the medicine name and strength match an inventory item.

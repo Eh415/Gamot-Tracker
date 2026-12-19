@@ -3,9 +3,11 @@ const SB = supabase.createClient(SB_URL, SB_KEY, { auth: { storage: window.sessi
 const MAP = {
  patients: { id:'id', name:'name', last:'last_name', first:'first_name', middle:'middle_name', dob:'dob', sex:'sex', addr:'address', phone:'phone', emerg:'emergency', reg:'registered', active:'active', upsc:'upsc', source:'source', company:'company', category:'category', imgPath:'id_image_path', idBy:'id_by', idAt:'id_at' },
  meds: { id:'id', pid:'pid', name:'name', dose:'dose', qty:'qty', freq:'freq', days:'days', rx:'rx', exp:'exp', doc:'doctor', start:'start', instr:'instr', total:'total', status:'status', gamot:'gamot', copay:'copay', rxPath:'rx_image_path' },
- disp: { id:'id', pid:'pid', mid:'mid', name:'name', med:'med', dose:'dose', qty:'qty', date:'date', time:'time', next:'next', remarks:'remarks', recv:'recv', by:'by_username', byName:'by_name', byRole:'by_role', byId:'by_id' }
+ disp: { id:'id', pid:'pid', mid:'mid', name:'name', med:'med', dose:'dose', qty:'qty', date:'date', time:'time', next:'next', remarks:'remarks', recv:'recv', by:'by_username', byName:'by_name', byRole:'by_role', byId:'by_id' },
+ items: { id:'id', name:'name', strength:'strength', form:'form', unit:'unit', min:'min_level', max:'max_level', supplier:'supplier', active:'active' },
+ moves: { id:'id', iid:'item_id', type:'type', qty:'qty', batch:'batch_no', exp:'expiry', date:'date', ref:'ref', remarks:'remarks', by:'by_username', byId:'by_id' }
 };
-const NUM = new Set(['qty','days','total']), BOOL = new Set(['active','gamot','copay']);
+const NUM = new Set(['qty','days','total','min_level','max_level']), BOOL = new Set(['active','gamot','copay']);
 const fromRow = (t, r) => { const o = {}; for (const [k, c] of Object.entries(MAP[t])) { const v = r[c]; o[k] = v == null ? (NUM.has(c) ? 0 : BOOL.has(c) ? false : '') : v } return o };
 const toRow = (t, o) => {
  const r = {}; for (const [k, c] of Object.entries(MAP[t])) { const v = o[k]; r[c] = v === '' || v === undefined ? null : v }
@@ -13,6 +15,7 @@ const toRow = (t, o) => {
  if (t === 'patients') r.registered = r.registered || T();
  if (t === 'meds') r.status = r.status || 'Active';
  if (t === 'disp') { r.by_id = r.by_id || me.id; r.date = r.date || T() }
+ if (t === 'moves') { r.by_id = r.by_id || me.id; r.date = r.date || T() }
  return r;
 };
 async function fetchAll(t) { let a = [], f = 0; for (;;) { const { data, error } = await SB.from(t).select('*').order('id').range(f, f + 999); if (error) throw error; a = a.concat(data); if (data.length < 1000) return a; f += 1000 } }
@@ -20,18 +23,19 @@ async function fetchAll(t) { let a = [], f = 0; for (;;) { const { data, error }
 let SNAP = {};
 async function loadAll() {
  const adm = me.role === 'admin';
- const [pa, md, di, li, us, au] = await Promise.all([fetchAll('patients'), fetchAll('meds'), fetchAll('disp'), SB.from('lists').select('*'), SB.from('profiles').select('*'), adm ? SB.from('audit').select('*').order('id', { ascending: false }).limit(500) : { data: [] }]);
- for (const x of [li, us, au]) if (x.error) throw x.error;
+ const [pa, md, di, it, mv, bl, li, us, au] = await Promise.all([fetchAll('patients'), fetchAll('meds'), fetchAll('disp'), fetchAll('stock_items'), SB.from('stock_moves').select('*').order('at', { ascending: false }).limit(300), SB.from('stock_balance').select('*'), SB.from('lists').select('*'), SB.from('profiles').select('*'), adm ? SB.from('audit').select('*').order('id', { ascending: false }).limit(500) : { data: [] }]);
+ for (const x of [li, us, au, mv, bl]) if (x.error) throw x.error;
  db = {
   n: {}, users: us.data.map(u => ({ id: u.id, name: u.name, username: u.username, role: u.role, active: u.active })),
   patients: pa.map(r => fromRow('patients', r)), meds: md.map(r => fromRow('meds', r)), disp: di.map(r => fromRow('disp', r)),
+  items: it.map(r => fromRow('items', r)), moves: mv.data.map(r => fromRow('moves', r)), bal: bl.data.map(b => ({ iid: b.item_id, batch: b.batch_no || '', exp: b.expiry || '', qty: b.on_hand })),
   audit: au.data.map(a => ({ at: new Date(a.at).toLocaleString(), by: a.by_username, act: a.act, pid: a.pid || '', tid: a.tid || '', prev: a.prev || '', upd: a.upd || '', why: a.why || '', sy: true })),
   docs: li.data.filter(x => x.kind === 'doctor').map(x => x.name), companies: li.data.filter(x => x.kind === 'company').map(x => x.name)
  };
  const mx = a => a.reduce((m, x) => Math.max(m, parseInt(String(x.id).slice(2)) || 0), 0);
- db.n = { p: mx(db.patients), m: mx(db.meds), t: mx(db.disp), u: 0 };
+ db.n = { p: mx(db.patients), m: mx(db.meds), t: mx(db.disp), u: 0, i: mx(db.items) };
  SNAP = { lists: { docs: [...db.docs], companies: [...db.companies] } };
- for (const t of ['patients', 'meds', 'disp']) SNAP[t] = new Map(db[t].map(o => [o.id, JSON.stringify(toRow(t, o))]));
+ for (const t of ['patients', 'meds', 'disp', 'items', 'moves']) SNAP[t] = new Map(db[t].map(o => [o.id, JSON.stringify(toRow(t, o))]));
  await signImgs();
 }
 async function signImgs() {
@@ -49,12 +53,12 @@ async function pushImg(o, f, pf, dir) {
 
 /* save() is called after every change; it sends only what changed, in order. */
 let Q = Promise.resolve(), PEND = 0;
-function save() { _ix = null; PEND++; Q = Q.then(doSync).catch(e => { console.error(e); toast('Could not save to the server: ' + (e.message || e) + '. Check the connection and try again.') }).finally(() => PEND--) }
+function save() { _ix = null; _sx = null; PEND++; Q = Q.then(doSync).catch(e => { console.error(e); toast('Could not save to the server: ' + (e.message || e) + '. Check the connection and try again.') }).finally(() => PEND--) }
 addEventListener('beforeunload', e => { if (PEND > 0) { e.preventDefault(); e.returnValue = '' } });
 async function doSync() {
  if (!me || !db) return;
  const del = [];
- for (const t of ['patients', 'meds', 'disp']) {
+ for (const t of ['patients', 'meds', 'disp', 'items', 'moves']) {
   const sn = SNAP[t], ins = [], ups = [], seen = new Set();
   for (const o of db[t]) {
    seen.add(o.id);
