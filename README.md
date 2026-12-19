@@ -1,29 +1,32 @@
 # Medication Tracking and Monitoring System
 First Cabuyao Hospital and Medical Center Inc. · Pharmacy Department
 
-A static web app: no build step and no server code.
+A static web app (no build step) backed by Supabase for login, database and private file storage.
 
 ## Files
 - `index.html`: page shell
-- `css/styles.css`: all styling (design tokens, layout, components, print)
-- `css/brand.css`: hospital logo mark used as the watermark
+- `css/styles.css`, `css/brand.css`: styling and logo watermark
+- `js/config.js`: Supabase project URL and **publishable** key (safe in the browser)
+- `js/data.js`: loads data from Supabase and syncs changes back
 - `js/app.js`: application logic
-- `js/assets.js`: hospital logo used in PDFs and dispensing slips
+- `js/assets.js`: hospital logo for PDFs and dispensing slips
 - `robots.txt`: asks search engines not to index the site
 
-## Run it locally
-Open `index.html` in a browser. Or, from this folder: `python -m http.server 8000`, then visit http://localhost:8000
+## Never put in this folder
+The Supabase **secret** key (`sb_secret_...`). It bypasses all security. Rotate it if it was ever shared.
 
-## Put it on the web
-Upload the whole folder to any static host:
-- Netlify: drag the folder onto https://app.netlify.com/drop
-- GitHub Pages, Cloudflare Pages or Vercel: push the folder to a repo and enable hosting
-- The hospital's own server: copy the folder into the web root (nginx, Apache or IIS)
+## Supabase setup (once)
+1. SQL Editor: run `schema.sql`, then `patch-1.sql` (keep both files outside this folder).
+2. Authentication > Users > Add user: `admin@fchmci.local` + password, tick Auto Confirm User.
+3. SQL Editor: insert the matching row into `public.profiles` (role `admin`).
+4. Create a `staff` account the same way for daily pharmacy work (only `staff` can register patients and medications).
+5. Authentication > URL Configuration: set the Site URL to the deployed address.
 
-Use HTTPS. The camera (ID capture) only works on https:// or localhost.
+Usernames map to `username@fchmci.local`. Each new user needs an Auth user and a `profiles` row.
 
-## Before real patient data goes in
-- Data is stored in each browser's local storage. Another computer will not see it, and clearing the browser erases it.
-- Login and roles are checked in the browser only. They are not real security.
-- Change the default passwords on the Users page before anyone else uses it.
-- For several computers, real security and backups, the app needs a database and server. This version does not have one.
+## Deploy
+Vercel: import the repo, Framework Preset "Other", no build command. Use HTTPS (the camera needs it).
+
+## Security notes
+- Row level security in Supabase decides who can read and write. Do not disable it.
+- Use strong passwords and change any test passwords before real patient data goes in.
