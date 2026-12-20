@@ -9,8 +9,9 @@ function sx(){if(_sx)return _sx;const m=new Map(),add=(i,b,e,q)=>{let x=m.get(i)
  for(const it of db.items){const bs=[...(m.get(it.id)||new Map()).values()].filter(b=>b.qty!==0).sort((a,b)=>(a.exp||'9999').localeCompare(b.exp||'9999'));let use=0,exp=0,soon=0,next='';
   for(const b of bs){if(b.exp&&b.exp<t)exp+=b.qty;else{use+=b.qty;if(b.qty>0&&b.exp){if(!next)next=b.exp;if(b.exp<=lim)soon+=b.qty}}}
   R.set(it.id,{bs,use,exp,soon,next,k:use<=0?'out':use<=it.min?'low':'ok'})}
+ R.idx=new Map();for(const i of db.items)if(i.active){const k=nk(i.name)+'|'+nk(i.strength);if(!R.idx.has(k))R.idx.set(k,i)}
  return _sx=R}
-function itemFor(n,d){const a=nk(n),b=nk(d);return db.items.find(i=>i.active&&nk(i.name)===a&&nk(i.strength)===b)||db.items.find(i=>i.active&&nk(i.name)===a&&!nk(i.strength))||null}
+function itemFor(n,d){const x=sx().idx,a=nk(n);return x.get(a+'|'+nk(d))||x.get(a+'|')||null}
 function addMove(iid,type,qty,batch,exp,ref,remarks){db.moves.unshift({id:crypto.randomUUID(),iid,type,qty,batch,exp,date:T(),ref,remarks,by:me.username,byId:me.id,_s:1});_sx=null}
 function stockOk(it,q){const s=sx().get(it.id);if(q>s.use){toast('Not enough stock: only '+s.use+' '+(it.unit||'units')+' of '+it.name+' '+(it.strength||'')+' available (expired stock is excluded). Receive stock first.');return false}return true}
 function issue(it,q,d){let r=q;const t=T();for(const b of sx().get(it.id).bs){if(!r)break;if(b.qty<=0||(b.exp&&b.exp<t))continue;const n=Math.min(r,b.qty);addMove(it.id,'out',-n,b.batch,b.exp,d.id,'');r-=n}}

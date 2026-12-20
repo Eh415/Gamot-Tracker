@@ -53,7 +53,7 @@ async function pushImg(o, f, pf, dir) {
 
 /* save() is called after every change; it sends only what changed, in order. */
 let Q = Promise.resolve(), PEND = 0;
-function save() { _ix = null; _sx = null; PEND++; Q = Q.then(doSync).catch(e => { console.error(e); toast('Could not save to the server: ' + (e.message || e) + '. Check the connection and try again.') }).finally(() => PEND--) }
+function save() { _ix = null; _sx = null; _am = null; PEND++; Q = Q.then(doSync).catch(e => { console.error(e); toast('Could not save to the server: ' + (e.message || e) + '. Check the connection and try again.') }).finally(() => PEND--) }
 addEventListener('beforeunload', e => { if (PEND > 0) { e.preventDefault(); e.returnValue = '' } });
 async function doSync() {
  if (!me || !db) return;
