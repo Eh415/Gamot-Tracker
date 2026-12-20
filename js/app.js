@@ -123,7 +123,7 @@ function profile(){
  <h3>Identification</h3>${p.img?`<img class="idimg" src="${p.img}" alt="Patient ID">`:'<p class="mu">No ID image on file.</p>'}<div class="mu">${p.idAt?'Uploaded '+fmt(p.idAt)+' by '+esc(p.idBy):''}</div>
  ${can()?`<div class="row np" style="margin-top:12px"><button class="o" onclick="idForm('${p.id}')">Replace ID image</button><button class="o" onclick="mergeForm('${p.id}')">Merge duplicate</button><button class="o" onclick="togglePt('${p.id}')">${p.active?'Deactivate':'Reactivate'} patient</button></div>`:''}</div>
  <div class="card"><div class="row"><h3 style="margin:0">Medications</h3><span class="sp"></span>${can()?`<button class="np" onclick="medForm('${p.id}')">Add medication</button>`:''}</div>
- ${tbl(['Medication','Dose','Released / total','Frequency','Prescriber','Rx expires','Last release','Next claim','Status',''],ms.map(x=>({c:[esc(x.m.name)+(x.m.gamot?' <span class="b grey">GAMOT'+(x.m.copay?' · co-pay':'')+'</span>':''),esc(x.m.dose),prog(x.m),esc(x.m.freq),esc(x.m.doc),fmt(x.m.exp),fmt(x.last&&x.last.date),fmt(x.next),badge(x.k),(canAsst()&&x.k!=='inactive'&&x.k!=='done'?`<button class="np" onclick="dispForm('${x.m.id}')">Dispense</button> `:'')+(x.m.rxImg?`<button class="o np" onclick="rxView('${x.m.id}')">View Rx</button> `:'')+(can()?`<button class="o np" onclick="adjForm('${x.m.id}')">Adjust</button>`:'')] })))}</div>
+ ${tbl(['Medication','Dose','Released / total','Frequency','Prescriber','Rx expires','Last release','Next claim','Status',''],ms.map(x=>({c:[esc(x.m.name)+(x.m.gamot?' <span class="b grey">GAMOT'+(x.m.copay?' · co-pay':'')+'</span>':''),esc(x.m.dose),prog(x.m),esc(x.m.freq),esc(x.m.doc),fmt(x.m.exp),fmt(x.last&&x.last.date),fmt(x.next),badge(x.k),(canAsst()&&x.k!=='inactive'&&x.k!=='done'?`<button class="np" onclick="dispForm('${x.m.id}')">Dispense</button> `:'')+(x.m.rxImg?`<button class="o np" onclick="rxView('${x.m.id}')">View Rx</button> `:'')+(can()?`<button class="o np" onclick="adjForm('${x.m.id}')">Adjust</button><button class="o" onclick="stkLink('${x.m.id}')">Stock item</button>`:'')] })))}</div>
  <div class="card"><h3 style="margin-top:0">Medication history</h3>${tbl(['Transaction','Date and time','Medication','Qty','Next claim','Released by','Remarks'],h.map(d=>({c:[d.id,fmt(d.date)+' '+d.time,esc(d.med+' '+d.dose),d.qty,fmt(d.next),esc(who(d)),esc(d.remarks)]})))}<div class="row np" style="margin-top:10px"><button class="o" onclick="patientPrint('${p.id}')">Print history</button></div></div>`}
 function idForm(id){tmpImg='';modal(`<h2>Replace ID image</h2>${idPicker()}<div class="row"><button onclick="idSave('${id}')">Save image</button><button class="o" onclick="closeM()">Cancel</button></div>`)}
 function idSave(id){if(!tmpImg){toast('Add an image first.');return}const p=pt(id);p.img=tmpImg;p.idAt=T();p.idBy=me.username;log('ID image replaced',id);save();closeM();draw()}
@@ -239,13 +239,13 @@ Vitex Negundo (Lagundi) 300mg tablet
 Vitex Negundo (Lagundi) 600mg tablet
 Vitex Negundo (Lagundi) 300mg/ml syrup in 120ml
 Zinc sulfate 10mg/ml drops in 15ml`.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const copay=/co-pay/i.test(s);s=s.replace(/^\*/,'').replace(/\s*[–-]?\s*with co-pay/i,'').trim();const w=s.split(' '),i=w.findIndex((t,j)=>j>0&&/^\d/.test(t));return {full:s,name:w.slice(0,i).join(' '),dose:w.slice(i).join(' '),copay}});
-function gmFill(v){const g=GM.find(x=>x.full===v);if(!g)return;window._gm=g;$('#mn').value=g.name;$('#gst').innerHTML='On the PhilHealth GAMOT list.'+(g.copay?' <b>Co-pay applies.</b>':'')}
+function gmFill(v){const g=GM.find(x=>x.full===v);if(!g)return;window._gm=g;$('#mn').value=g.name;mitPick();$('#gst').innerHTML='On the PhilHealth GAMOT list.'+(g.copay?' <b>Co-pay applies.</b>':'')}
 const DEF_DOC='Dr. Joel O. Macatula';
 const docs=()=>db.docs||(db.docs=[DEF_DOC]);
 const docName=s=>{s=s.replace(/\s+/g,' ').trim();return !s?'':/^dr\.?(\s|$)/i.test(s)?s.replace(/^dr\.?\s*/i,'Dr. '):'Dr. '+s};
 function docPick(s){const n=$('#mpn');n.hidden=s.value!=='__new';if(!n.hidden)n.focus()}
-function medForm(pid){window._gm=null;window._rx='';const pc=(pt(pid)||{}).category||'';modal(`<h2>Add medication</h2><div class="f">
- <label style="grid-column:1/-1">Search GAMOT medicines<input id="gs" list="gm" placeholder="Type a name, e.g. Atorvastatin" oninput="gmFill(this.value)"></label><datalist id="gm">${GM.map(g=>`<option value="${esc(g.full)}">`).join('')}</datalist><label>Medication name<input id="mn"></label>
+function medForm(pid){window._gm=null;window._rx='';window._mitM=0;const pc=(pt(pid)||{}).category||'';modal(`<h2>Add medication</h2><div class="f">
+ <label style="grid-column:1/-1">Search GAMOT medicines<input id="gs" list="gm" placeholder="Type a name, e.g. Atorvastatin" oninput="gmFill(this.value)"></label><datalist id="gm">${GM.map(g=>`<option value="${esc(g.full)}">`).join('')}</datalist><label>Medication name<input id="mn" oninput="mitPick()"></label>${mitField()}
  <label>Quantity per release<input id="mq" type="number" min="1"></label><label>Frequency of intake<select id="mf"><option>Once a day</option><option>Twice a day</option></select></label>
  <label>Total prescribed qty (e.g. 90)<input id="mt" type="number" min="1"></label><label>Prescription date<input id="mr" type="date" value="${T()}"></label>
  <label>Prescription expiry<input id="me" type="date"></label><label>Prescribing physician<select id="mp" onchange="docPick(this)">${docs().map(d=>`<option>${esc(d)}</option>`).join('')}<option value="__new">+ Add new doctor…</option></select><input id="mpn" placeholder="Dr. Full Name" autocomplete="off" hidden style="margin-top:8px"></label><label>First claim date (from prescription)<input id="ms" type="date" value="${T()}"></label><label style="grid-column:1/-1">Prescription image (optional)<input type="file" accept="image/*" onchange="rxRead(this.files[0])"></label><label>Patient category *<select id="mc"><option value="">Select category</option>${['Refill','No-refill'].map(c=>`<option ${pc===c?'selected':''}>${c}</option>`).join('')}</select></label></div>
@@ -254,9 +254,10 @@ function medSave(pid){const v=i=>$('#'+i).value.trim();
  if(!v('mc')){toast('Select the patient category (Refill or No-refill).');return}
  const dr=v('mp')==='__new'?docName(v('mpn')):v('mp');
  if(!v('mn')||!(+v('mq')>0)||!dr){toast('Name, quantity per release and prescribing physician are required.');return}
+ const mit=$('#mit');if(mit&&!mit.value){toast('Choose the inventory item, or "Not tracked".');return}
  const known=docs().find(d=>d.toLowerCase()===dr.toLowerCase());if(!known)docs().push(dr);
  const hit=!!(window._gm&&window._gm.name===v('mn'));
- const m={id:nid('m'),pid,name:v('mn'),dose:hit?window._gm.dose:'',qty:+v('mq'),freq:v('mf'),rx:v('mr'),exp:v('me'),doc:known||dr,start:v('ms')||T(),instr:v('mi'),total:+v('mt')||0,status:'Active',rxImg:window._rx||'',gamot:hit,copay:hit&&!!window._gm.copay};
+ const m={id:nid('m'),pid,name:v('mn'),dose:hit?window._gm.dose:'',qty:+v('mq'),freq:v('mf'),rx:v('mr'),exp:v('me'),doc:known||dr,start:v('ms')||T(),instr:v('mi'),total:+v('mt')||0,status:'Active',item:mit&&mit.value!=='__none'?mit.value:'',nostock:!!mit&&mit.value==='__none',rxImg:window._rx||'',gamot:hit,copay:hit&&!!window._gm.copay};
  const pp=pt(pid);if(pp&&pp.category!==v('mc')){log('Patient category changed',pid,'',pp.category||'',v('mc'));pp.category=v('mc')}
  db.meds.push(m);log('Medication added',pid,'',''  ,m.name+' '+m.dose);save();closeM();draw()}
 /* ---------- dispensing ---------- */
@@ -281,7 +282,7 @@ function dispSave(mid){const x=medStatus(db.meds.find(m=>m.id===mid)),early=x.k!
  if(nd&&nd<=T()){toast('The next claim date must be later than today.');return}
  if(early&&!rm){toast('A reason is required for release outside the schedule.');return}
  const n=new Date(),d={id:nid('t'),pid:x.p.id,mid,name:x.p.name,med:x.m.name,dose:x.m.dose,qty:q,date:T(),time:n.toTimeString().slice(0,5),next:fin?'':nd,by:me.username,byName:me.name,byRole:me.role,byId:me.id,remarks:rm,recv:rc};
- const it=itemFor(d.med,d.dose);if(it&&!stockOk(it,q))return;db.disp.push(d);if(it)issue(it,q,d);log('Medication dispensed',x.p.id,d.id,'',x.m.name+' x'+q,rm);save();closeM();draw();slipOpen(d.id)}
+ const it=itemOf(db.meds.find(m=>m.id===d.mid)||{name:d.med,dose:d.dose});if(it&&!stockOk(it,q))return;db.disp.push(d);if(it)issue(it,q,d);log('Medication dispensed',x.p.id,d.id,'',x.m.name+' x'+q,rm);save();closeM();draw();slipOpen(d.id)}
 /* ---------- reports ---------- */
 function reports(){
  const t=rep.type;let h,rows;const s=x=>x.map(String);

@@ -33,3 +33,5 @@ Vercel: import the repo, Framework Preset "Other", no build command. Use HTTPS (
 
 ## Inventory
 Run `patch-2.sql` once (after schema.sql and patch-1.sql) before deploying this version. Staff add items and receive stock; dispensing deducts stock automatically when the medicine name and strength match an inventory item.
+
+Run `patch-3.sql` once after patch-2.sql: it lets each medication point at an inventory item.

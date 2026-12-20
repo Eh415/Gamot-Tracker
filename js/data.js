@@ -2,12 +2,12 @@
 const SB = supabase.createClient(SB_URL, SB_KEY, { auth: { storage: window.sessionStorage } });
 const MAP = {
  patients: { id:'id', name:'name', last:'last_name', first:'first_name', middle:'middle_name', dob:'dob', sex:'sex', addr:'address', phone:'phone', emerg:'emergency', reg:'registered', active:'active', upsc:'upsc', source:'source', company:'company', category:'category', imgPath:'id_image_path', idBy:'id_by', idAt:'id_at' },
- meds: { id:'id', pid:'pid', name:'name', dose:'dose', qty:'qty', freq:'freq', days:'days', rx:'rx', exp:'exp', doc:'doctor', start:'start', instr:'instr', total:'total', status:'status', gamot:'gamot', copay:'copay', rxPath:'rx_image_path' },
+ meds: { id:'id', pid:'pid', name:'name', dose:'dose', qty:'qty', freq:'freq', days:'days', rx:'rx', exp:'exp', doc:'doctor', start:'start', instr:'instr', total:'total', status:'status', gamot:'gamot', copay:'copay', rxPath:'rx_image_path', item:'item_id', nostock:'no_stock' },
  disp: { id:'id', pid:'pid', mid:'mid', name:'name', med:'med', dose:'dose', qty:'qty', date:'date', time:'time', next:'next', remarks:'remarks', recv:'recv', by:'by_username', byName:'by_name', byRole:'by_role', byId:'by_id' },
  items: { id:'id', name:'name', strength:'strength', form:'form', unit:'unit', min:'min_level', max:'max_level', supplier:'supplier', active:'active' },
  moves: { id:'id', iid:'item_id', type:'type', qty:'qty', batch:'batch_no', exp:'expiry', date:'date', ref:'ref', remarks:'remarks', by:'by_username', byId:'by_id' }
 };
-const NUM = new Set(['qty','days','total','min_level','max_level']), BOOL = new Set(['active','gamot','copay']);
+const NUM = new Set(['qty','days','total','min_level','max_level']), BOOL = new Set(['active','gamot','copay','no_stock']);
 const fromRow = (t, r) => { const o = {}; for (const [k, c] of Object.entries(MAP[t])) { const v = r[c]; o[k] = v == null ? (NUM.has(c) ? 0 : BOOL.has(c) ? false : '') : v } return o };
 const toRow = (t, o) => {
  const r = {}; for (const [k, c] of Object.entries(MAP[t])) { const v = o[k]; r[c] = v === '' || v === undefined ? null : v }

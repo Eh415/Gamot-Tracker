@@ -14,7 +14,7 @@ function itemFor(n,d){const a=nk(n),b=nk(d);return db.items.find(i=>i.active&&nk
 function addMove(iid,type,qty,batch,exp,ref,remarks){db.moves.unshift({id:crypto.randomUUID(),iid,type,qty,batch,exp,date:T(),ref,remarks,by:me.username,byId:me.id,_s:1});_sx=null}
 function stockOk(it,q){const s=sx().get(it.id);if(q>s.use){toast('Not enough stock: only '+s.use+' '+(it.unit||'units')+' of '+it.name+' '+(it.strength||'')+' available (expired stock is excluded). Receive stock first.');return false}return true}
 function issue(it,q,d){let r=q;const t=T();for(const b of sx().get(it.id).bs){if(!r)break;if(b.qty<=0||(b.exp&&b.exp<t))continue;const n=Math.min(r,b.qty);addMove(it.id,'out',-n,b.batch,b.exp,d.id,'');r-=n}}
-function stockNote(m){const it=itemFor(m.name,m.dose),st='grid-column:1/-1;margin:0 0 8px;font-size:13px';if(!it)return `<p class="mu" style="${st}">Not linked to inventory: stock will not be deducted.</p>`;const s=sx().get(it.id);return `<p class="mu" style="${st}">Stock on hand: <b>${s.use}</b> ${UN(it)}${s.k!=='ok'?' · <b>'+(s.k==='out'?'Out of stock':'Low stock')+'</b>':''}. The released quantity is deducted automatically, earliest expiry first.</p>`}
+function stockNote(m){const it=itemOf(m),st='grid-column:1/-1;margin:0 0 8px;font-size:13px';if(!it)return `<p class="mu" style="${st}">${m.nostock?'Marked as not tracked':'Not linked to inventory'}: stock will not be deducted. Use Stock item on the medication to change this.</p>`;const s=sx().get(it.id);return `<p class="mu" style="${st}">Stock on hand: <b>${s.use}</b> ${UN(it)}${s.k!=='ok'?' · <b>'+(s.k==='out'?'Out of stock':'Low stock')+'</b>':''}. The released quantity is deducted automatically, earliest expiry first.</p>`}
 const sbadge=r=>{const[c,l]=r.k==='out'?['red','Out of stock']:r.k==='low'?['yellow','Low stock']:r.exp>0?['grey','Has expired stock']:r.soon>0?['yellow','Expiring soon']:['green','In stock'];return `<span class="b ${c}">${l}</span>`};
 function stockCard(){const R=[...sx().values()],n=f=>R.filter(f).length;if(!db.items.length)return '';return `<div class="card"><h3 style="margin-top:0">Stock alerts</h3><div class="row"><button class="chip" onclick="skf='out';go('stock')">Out of stock (${n(r=>r.k==='out')})</button><button class="chip" onclick="skf='low';go('stock')">Low stock (${n(r=>r.k!=='ok')})</button><button class="chip" onclick="skf='soon';go('stock')">Expiring in ${SOON} days (${n(r=>r.soon>0)})</button><button class="chip" onclick="skf='exp';go('stock')">Expired stock (${n(r=>r.exp>0)})</button><span class="sp"></span><button class="o" onclick="go('replenish')">Replenishment list</button></div></div>`}
 function stockV(){const R=sx(),P={all:()=>true,out:r=>r.k==='out',low:r=>r.k!=='ok',soon:r=>r.soon>0,exp:r=>r.exp>0};
@@ -45,8 +45,8 @@ function stkAdjSave(){const v=k=>$('#'+k).value.trim(),iid=v('ai'),bv=v('ab'),q=
  if(!bv||!(q>0)||!nt){toast('Choose a batch, enter a quantity and add a note.');return}const[b,e]=bv.split('|'),bt=sx().get(iid).bs.find(x=>x.batch===b&&x.exp===e);
  if(dir<0&&q>(bt?bt.qty:0)){toast('That batch only has '+(bt?bt.qty:0)+' on record.');return}
  const i=db.items.find(x=>x.id===iid);addMove(iid,'adjust',dir*q,b,e,'',v('ar')+': '+nt);log('Stock adjusted','','','',i.name+' '+(i.strength||'')+' '+(dir*q)+' lot '+b,v('ar')+': '+nt);save();closeM();draw()}
-function replenRows(){const R=sx(),t=T(),from=addD(t,-30),u=new Map();
- for(const d of db.disp)if(d.date>=from){const i=itemFor(d.med,d.dose);if(i)u.set(i.id,(u.get(i.id)||0)+d.qty)}
+function replenRows(){const R=sx(),t=T(),from=addD(t,-30),u=new Map(),mm=new Map(db.meds.map(m=>[m.id,m]));
+ for(const d of db.disp)if(d.date>=from){const i=itemOf(mm.get(d.mid)||{name:d.med,dose:d.dose});if(i)u.set(i.id,(u.get(i.id)||0)+d.qty)}
  return db.items.filter(i=>i.active&&R.get(i.id).k!=='ok').map(i=>{const r=R.get(i.id),avg=(u.get(i.id)||0)/30,tgt=i.max>0?i.max:Math.max(i.min*2,1);return {i,r,avg,left:avg>0?Math.floor(r.use/avg):null,order:Math.max(0,tgt-r.use)}})
   .sort((a,b)=>(a.r.k==='out'?0:1)-(b.r.k==='out'?0:1)||(a.left==null?1e9:a.left)-(b.left==null?1e9:b.left))}
 function replenV(){const rows=replenRows();
@@ -59,3 +59,12 @@ function stkSeed(){const fm=d=>/tab/i.test(d)?'Tablet':/cap/i.test(d)?'Capsule':
  if(!confirm('Add '+add.length+' GAMOT medicines to the inventory? Each starts with 0 on hand. Stock is added by receiving it.'))return;
  for(const g of add){const f=fm(g.dose);db.items.push({id:nid('i'),name:g.name,strength:g.dose,form:f,unit:un[f]||'units',min:0,max:0,supplier:'',active:true})}
  log('Stock items loaded','','','',add.length+' GAMOT medicines');_sx=null;save();draw();toast(add.length+' medicines added. Set each minimum level, then receive stock.')}
+
+/* A medication points at its inventory item. Older medications with no link fall back to name + strength matching. */
+function itemOf(m){if(m.nostock)return null;if(m.item)return db.items.find(i=>i.id===m.item&&i.active)||null;return itemFor(m.name,m.dose)}
+function mitField(){if(!db.items.some(i=>i.active))return '';return `<label style="grid-column:1/-1">Inventory item (stock is deducted from this) *<select id="mit" onchange="window._mitM=1"><option value="">Select inventory item…</option><option value="__none">Not tracked (do not deduct stock)</option>${itOpts('')}</select></label>`}
+function mitPick(){const s=$('#mit');if(!s||window._mitM)return;const n=$('#mn').value.trim(),i=itemFor(n,window._gm&&window._gm.name===n?window._gm.dose:'');s.value=i?i.id:''}
+function stkLink(mid){const m=db.meds.find(x=>x.id===mid),cur=m.nostock?'__none':m.item||'';
+ modal(`<h2>Stock item</h2><p class="mu">${esc(m.name+' '+(m.dose||''))}: choose which inventory item is deducted when this medication is dispensed.</p><label>Inventory item<select id="kl"><option value="">Automatic (match by name and strength)</option><option value="__none">Not tracked (do not deduct stock)</option>${itOpts('')}</select></label><div class="row" style="margin-top:14px"><button onclick="stkLinkSave('${mid}')">Save</button><button class="o" onclick="closeM()">Cancel</button></div>`);$('#kl').value=cur}
+function stkLinkSave(mid){const m=db.meds.find(x=>x.id===mid),v=$('#kl').value,lb=x=>x==='__none'?'Not tracked':x?(db.items.find(i=>i.id===x)||{}).name||x:'Automatic';
+ log('Stock item link changed',m.pid,'',lb(m.nostock?'__none':m.item||''),lb(v));m.nostock=v==='__none';m.item=v&&v!=='__none'?v:'';_sx=null;save();closeM();draw()}
