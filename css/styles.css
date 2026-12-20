@@ -348,3 +348,8 @@
   }
   .phead { display: none }
 }
+
+.pwbox { position: relative; display: block }
+.pwbox input { padding-right: 76px }
+.pwbox .pwt { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); height: 34px; min-height: 0; padding: 0 12px; background: transparent; border: 0; box-shadow: none; color: var(--pr); font-size: 13px; font-weight: 600 }
+.pwbox .pwt:hover { background: var(--blb) }
