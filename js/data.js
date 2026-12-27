@@ -18,7 +18,15 @@ const toRow = (t, o) => {
  if (t === 'moves') { r.by_id = r.by_id || me.id; r.date = r.date || T() }
  return r;
 };
-async function fetchAll(t) { let a = [], f = 0; for (;;) { const { data, error } = await SB.from(t).select('*').order('id').range(f, f + 999); if (error) throw error; a = a.concat(data); if (data.length < 1000) return a; f += 1000 } }
+/* Reads a whole table: the first page reports the row count, then the remaining pages load in parallel. */
+async function fetchAll(t) {
+ const P = 1000, q = f => { const b = f === 0 ? SB.from(t).select('*', { count: 'exact' }) : SB.from(t).select('*'); return b.order('id').range(f, f + P - 1) };
+ const r0 = await q(0); if (r0.error) throw r0.error;
+ let a = r0.data; const n = r0.count || a.length, offs = [];
+ for (let f = P; f < n; f += P) offs.push(f);
+ for (let i = 0; i < offs.length; i += 6) { const pg = await Promise.all(offs.slice(i, i + 6).map(async f => { const r = await q(f); if (r.error) throw r.error; return r.data })); for (const d of pg) a = a.concat(d) }
+ return a;
+}
 
 let SNAP = {};
 async function loadAll() {
@@ -36,7 +44,7 @@ async function loadAll() {
  db.n = { p: mx(db.patients), m: mx(db.meds), t: mx(db.disp), u: 0, i: mx(db.items) };
  SNAP = { lists: { docs: [...db.docs], companies: [...db.companies] } };
  for (const t of ['patients', 'meds', 'disp', 'items', 'moves']) SNAP[t] = new Map(db[t].map(o => [o.id, JSON.stringify(toRow(t, o))]));
- await signImgs();
+ signImgs().then(() => { if (view === 'patient') draw() }).catch(console.error); /* photo links sign in the background */
 }
 async function signImgs() {
  const it = [...db.patients.filter(p => p.imgPath).map(p => [p, 'img', 'imgPath']), ...db.meds.filter(m => m.rxPath).map(m => [m, 'rxImg', 'rxPath'])];
@@ -53,12 +61,19 @@ async function pushImg(o, f, pf, dir) {
 
 /* save() is called after every change; it sends only what changed, in order. */
 let Q = Promise.resolve(), PEND = 0;
-function save() { _ix = null; _sx = null; _am = null; PEND++; Q = Q.then(doSync).catch(e => { console.error(e); toast('Could not save to the server: ' + (e.message || e) + '. Check the connection and try again.') }).finally(() => PEND--) }
-addEventListener('beforeunload', e => { if (PEND > 0) { e.preventDefault(); e.returnValue = '' } });
+let SYNCERR = '', NOWARN = false;
+function syncBar() {
+ let b = document.getElementById('sync');
+ if (!SYNCERR) { if (b) b.remove(); return }
+ if (!b) { b = document.createElement('div'); b.id = 'sync'; b.className = 'np'; b.setAttribute('role', 'alert'); document.body.prepend(b) }
+ b.innerHTML = '<b>Changes not saved.</b><span>' + esc(SYNCERR) + '</span><button class="o" onclick="save()">Retry</button><button class="o" onclick="if(confirm(\'Discard every unsaved change and reload?\')){NOWARN=true;location.reload()}">Discard and reload</button>';
+}
+function save() { _ix = null; _sx = null; _am = null; PEND++; Q = Q.then(doSync).then(() => { SYNCERR = ''; syncBar() }).catch(e => { console.error(e); SYNCERR = e.message || String(e); syncBar(); toast('Could not save to the server: ' + SYNCERR) }).finally(() => PEND--) }
+addEventListener('beforeunload', e => { if ((PEND > 0 || SYNCERR) && !NOWARN) { e.preventDefault(); e.returnValue = '' } });
 async function doSync() {
  if (!me || !db) return;
  const del = [];
- for (const t of ['patients', 'meds', 'disp', 'items', 'moves']) {
+ for (const t of ['items', 'moves', 'patients', 'meds', 'disp']) { /* stock first: if it is refused, the dispense is not saved */
   const sn = SNAP[t], ins = [], ups = [], seen = new Set();
   for (const o of db[t]) {
    seen.add(o.id);

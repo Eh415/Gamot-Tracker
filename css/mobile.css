@@ -54,6 +54,3 @@
   .scroll td[colspan] { display: block; text-align: center }
   .scroll td[colspan]::before { content: none }
 }
-
-/* No blur behind pop-up forms: it can make typing lag on slower devices. */
-.ov { -webkit-backdrop-filter: none; backdrop-filter: none; }
