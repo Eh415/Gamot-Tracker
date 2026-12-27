@@ -14,8 +14,9 @@ async function refreshStock() {
 async function dispSave(mid) { if (window._dsb) return; window._dsb = 1; try { await refreshStock(); dispSave2(mid) } finally { window._dsb = 0 } }
 
 /* Accounts are created by a Supabase Edge Function (admin-users) that holds the service key on the server. */
+const ADMIN_FN = 'smooth-task'; /* the function's slug in Supabase > Edge Functions (its URL ends /functions/v1/smooth-task) */
 async function adminCall(body) {
- const { data, error } = await SB.functions.invoke('admin-users', { body });
+ const { data, error } = await SB.functions.invoke(ADMIN_FN, { body });
  if (error) { let m = error.message; try { const j = await error.context.json(); if (j.error) m = j.error } catch (e) {} throw new Error(m) }
  if (data && data.error) throw new Error(data.error);
  return data;
